@@ -140,10 +140,11 @@ The runtimes reference the seed file by path:
   no code involved.
 - **EDC runtimes** — the runtimes' *NATS NKey Authentication Extension* reads
   `edc.nats.auth.nkey.seed.path` (set in each config ConfigMap) and signs the server nonce
-  with the mounted seed. If the setting is absent, the runtime logs
-  `'edc.nats.auth.nkey.seed.path' is not configured, NATS connections will not present
-  credentials` at startup — with authentication enforced (no anonymous fallback), such a
-  runtime cannot connect.
+  with the mounted seed. The extension is only loaded if `edc.feature.nats.auth` is set to
+  `nkey`, which each config ConfigMap does together with the seed path. Without the feature
+  key the runtime does not present credentials — with authentication enforced (no anonymous
+  fallback), such a runtime cannot connect. With the feature key, the seed path is mandatory:
+  a runtime without it does not start.
 
 ## Permissions
 

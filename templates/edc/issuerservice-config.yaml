@@ -12,6 +12,15 @@ metadata:
 data:
   # kv format
 
+  # features: the image has all of them on the classpath, but none is active unless it is selected here. Without these
+  # keys the runtime uses in-memory stores and an in-memory vault, stores private keys in the vault instead of using the
+  # transit engine, and publishes no events. The transit key pairs need the HashiCorp Vault feature as well, and the
+  # database attestations need the persistence feature.
+  edc.feature.persistence: "postgres"
+  edc.feature.vault: "hashicorp"
+  edc.feature.keypairs: "transit"
+  edc.feature.events: "nats"
+
   edc.hostname: {{ include "cpd.fqdn" (dict "svc" "issuerservice" "ctx" $) | quote }}
   edc.issuer.statuslist.signing.key.alias: "statuslist-signing-key"
   # DCP profile of the issuer: the format of the credential definitions and the kind of status list
@@ -92,7 +101,9 @@ data:
   edc.events.nats.stream.create.force: "false"
 {{- if .Values.nats.auth.enabled }}
   # NKey seed delivered by the fetch-nats-nkey init container; consumed by the
-  # runtime's NATS NKey Authentication Extension. See docs/nats-authentication.md.
+  # runtime's NATS NKey Authentication Extension, which is only loaded if the
+  # feature is selected. See docs/nats-authentication.md.
+  edc.feature.nats.auth: "nkey"
   edc.nats.auth.nkey.seed.path: "/vault/secrets/nats.nk"
 {{- end }}
 {{- end }}
