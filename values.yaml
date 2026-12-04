@@ -929,10 +929,11 @@ edc:
       preStop:
         exec:
           command: ["sh", "-c", "sleep 10"]
-    # DCP profile of the issuer (edc.issuer.dcp.profile): `vc20-bssl/jwt` (VCDM 2.0, Bitstring Status List)
-    # or `vc11-sl2021/jwt` (VCDM 1.1, StatusList2021). Credential definitions created through the Admin API
-    # get the format of this profile, whatever format the request names, so it MUST match the format the
-    # dataspace profile's credentialSpecs request; a holder rejects credentials in a format it did not ask for.
+    # DCP profiles the issuer supports (edc.issuer.dcp.profile), comma-separated: `vc20-bssl/jwt` (VCDM 2.0,
+    # Bitstring Status List) and/or `vc11-sl2021/jwt` (VCDM 1.1, StatusList2021). Each credential definition
+    # names its profile in `profile`; it may leave it out only if exactly one profile is supported. Its profile
+    # MUST match the format the dataspace profile's credentialSpecs request; a holder rejects credentials in a
+    # format it did not ask for.
     dcpProfile: vc20-bssl/jwt
     # DCP issuance API (web.http.issuance, container port 10012). Exposed without
     # jwt-auth — holders authenticate with their own DCP token, validated in-app.
