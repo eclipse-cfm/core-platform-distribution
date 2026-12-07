@@ -17,6 +17,7 @@ platform suitable for local/dev clusters (KinD, Minikube, Docker Desktop) out of
 | **Infrastructure** (in-chart)   | PostgreSQL, Vault (dev mode), NATS                                                                                       |
 | **Observability** (in-chart)    | Jaeger, Prometheus, Loki, Grafana, wired via OTLP                                                                        |
 | **Bootstrap**                   | Postgres DB/user init, NATS stream, Vault seed, and app seed jobs (Helm hooks)                                           |
+| **Database migrations**         | One Flyway Job each for control plane, identity hub and issuer service (Helm hook on upgrade)                            |
 
 All infrastructure and the observability stack are deployed as in-chart templates (under
 `templates/infra-glue/` and `templates/telemetry/`) rather than community sub-charts, so the
@@ -79,6 +80,7 @@ useful knobs:
 | `telemetry.*`                                                  | Toggle and configure the observability backends and OTLP endpoints.                 |
 | `security.*`                                                   | Gateway, jwtlet, clearglass, and forward-auth middlewares.                          |
 | `edc.*` / `cfm.*`                                              | Per-component image, replicas, pull policy, and resources.                          |
+| `edc.<component>.migrations.*`                                 | Migration image of control plane, identity hub and issuer service; see [Database migrations](#database-migrations). |
 | `seedJobs.*`                                                   | Bootstrap/seed hook jobs and their images.                                          |
 
 Each `edc.*` / `cfm.*` / `security.*` component exposes `enabled`, `image.{repo,tag}`,
@@ -87,6 +89,43 @@ Each `edc.*` / `cfm.*` / `security.*` component exposes `enabled`, `image.{repo,
 > **Defaults are dev-oriented.** Vault runs in dev mode with a `root` token, Postgres
 > persistence is disabled, credentials are placeholders, and debug agents are on. Review and
 > harden every one of these before any non-local use.
+
+## Database migrations
+
+The EDC runtimes do not create their database tables themselves. For the control plane, the
+identity hub and the issuer service the chart therefore runs one Job each with the component's
+migration image from [platform-images](https://github.com/eclipse-cfm/platform-images/tree/main/migrations)
+(Flyway plus the SQL scripts of one EDC version). The Job applies the scripts that are missing and
+does nothing when the schema is up to date.
+
+| Component      | Job                           | Database        | Image (`edc.<component>.migrations.image`)             |
+|----------------|-------------------------------|-----------------|--------------------------------------------------------|
+| control plane  | `controlplane-migrations-r<revision>`  | `controlplane`  | `eclipse-cfm/platform-images/controlplane-migrations`  |
+| identity hub   | `identityhub-migrations-r<revision>`   | `identityhub`   | `eclipse-cfm/platform-images/identity-hub-migrations`  |
+| issuer service | `issuerservice-migrations-r<revision>` | `issuerservice` | `eclipse-cfm/platform-images/issuerservice-migrations` |
+
+When the Job runs depends on whether the database exists before the release is applied:
+
+- **`helm upgrade`**: the Jobs are `pre-upgrade` hooks. Helm runs them to completion before it
+  touches the runtimes; if one fails, the upgrade stops and the old runtimes keep running.
+- **External Postgres** (`postgresql.enabled: false`): `pre-install` and `pre-upgrade` hooks.
+- **First install with the in-chart Postgres**: plain Jobs that run next to the workloads, like
+  `postgres-init`. A `pre-install` hook would run before this chart's Postgres exists, and under
+  `helm install --wait` a `post-install` hook would wait for runtimes that cannot become ready
+  without their tables.
+
+In every case the runtime waits in its `wait-for-migrations` init container until its database
+is at the version of the migration image, so it never starts on a schema that is missing or
+behind. The init container only checks (`flyway validate`); it changes nothing.
+
+- **Keep the tags in step.** A migration image belongs to one EDC version; use the tag that
+  matches the runtime image of the same component.
+- **Existing databases.** Flyway refuses a database that already has tables but no migration
+  history, which is what a runtime with the former `edc.sql.schema.autocreate` left behind.
+  Recreate such a database, or let Flyway adopt it once by adding `FLYWAY_BASELINE_ON_MIGRATE=true`
+  and `FLYWAY_BASELINE_VERSION=0` to `edc.<component>.migrations.env`.
+- **Migrating elsewhere.** Set `edc.<component>.migrations.enabled: false` when the schema is
+  migrated outside of this chart, e.g. by a pipeline. Job and init container are then left out.
 
 ## External exposure (DSP / DCP)
 
