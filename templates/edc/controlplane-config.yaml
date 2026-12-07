@@ -91,6 +91,14 @@ data:
   edc.iam.oauth2.issuer: {{ $jwtlet | quote }}
   edc.iam.oauth2.jwks.url: {{ printf "%s/.well-known/jwks.json" $jwtlet | quote }}
 
+  # Data plane signaling with the oauth2_token_exchange profile: the control plane only exchanges its workload
+  # credential at this broker (jwtlet), and requests the data plane's participant context as resource (the default
+  # template). The siglet agent registers data planes with the same broker (its tokenexchange.* settings): both must
+  # stay in sync, otherwise the registrations are rejected.
+  edc.dps.oauth2.tokenexchange.endpoint: {{ printf "%s/token" $jwtlet | quote }}
+  edc.dps.oauth2.tokenexchange.issuer: {{ $jwtlet | quote }}
+  edc.dps.oauth2.tokenexchange.jwksuri: {{ printf "%s/.well-known/jwks.json" $jwtlet | quote }}
+
   edc.dataspace.enable.profiles.all: {{ .Values.edc.controlplane.dataspaceProfiles.enableAll | default false | quote }}
   # Trusted Issuers
   edc.iam.trusted-issuer.issuer.id: {{ include "cpd.issuerDid" . | quote }}
