@@ -24,9 +24,14 @@ spec:
         type: edcv-app
     spec:
       serviceAccountName: controlplane
-      {{- if and .Values.nats.enabled .Values.nats.auth.enabled }}
+      {{- if or $c.migrations.enabled (and .Values.nats.enabled .Values.nats.auth.enabled) }}
       initContainers:
+        {{- if $c.migrations.enabled }}
+        {{- include "cpd.waitForMigrations" (dict "name" "controlplane" "ctx" $) | nindent 8 }}
+        {{- end }}
+        {{- if and .Values.nats.enabled .Values.nats.auth.enabled }}
         {{- include "cpd.natsNkeyInitContainer" (dict "component" "edc-events" "ctx" $) | nindent 8 }}
+        {{- end }}
       {{- end }}
       containers:
         - name: controlplane

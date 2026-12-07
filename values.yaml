@@ -626,11 +626,30 @@ edc:
     authEnabled: true
     image:
       repo: eclipse-cfm/platform-images/controlplane
-      tag: v1.0.0-snapshot-aio
+      tag: a8a45c1
     replicas: 1
     # imagePullPolicy overrides global.imagePullPolicy for this component (empty = use global)
     imagePullPolicy: ""
     resources: {}
+    # SQL migrations of the controlplane's database: the runtime does not create its tables itself. A Job runs the
+    # migration image (Flyway plus the scripts of one EDC version, built in eclipse-cfm/platform-images), and the
+    # runtime waits for it in an init container. On `helm upgrade` the Job is a pre-upgrade hook, so it is done before
+    # the runtime is replaced; see templates/hooks/migrations-jobs.yaml.
+    #
+    # The image's tag must belong to the same EDC version as the runtime image above. The database must be empty or
+    # already migrated by this image: one whose tables an older runtime created needs FLYWAY_BASELINE_ON_MIGRATE=true
+    # and FLYWAY_BASELINE_VERSION=0 in `env`, or has to be recreated. Disable it only when the schema is migrated
+    # outside of this chart.
+    migrations:
+      enabled: true
+      image:
+        repo: eclipse-cfm/platform-images/controlplane-migrations
+        tag: latest
+      # imagePullPolicy overrides global.imagePullPolicy for this image (empty = use global)
+      imagePullPolicy: ""
+      # Additional environment variables of the migration containers, rendered verbatim, e.g. Flyway's FLYWAY_* settings
+      env: []
+      resources: {}
     # Connection pool of the controlplane's datasource, rendered as
     # edc.datasource.<name>.pool.connections.{max-total,max-idle,min-idle}. Unset values are not rendered, so EDC's
     # defaults apply (max-total 8, max-idle 4, min-idle 1).
@@ -785,11 +804,22 @@ edc:
       host: ""
     image:
       repo: eclipse-cfm/platform-images/identity-hub
-      tag: v1.0.0-snapshot-aio
+      tag: a8a45c1
     replicas: 1
     # imagePullPolicy overrides global.imagePullPolicy for this component (empty = use global)
     imagePullPolicy: ""
     resources: {}
+    # SQL migrations of the identity hub's database, see edc.controlplane.migrations.
+    migrations:
+      enabled: true
+      image:
+        repo: eclipse-cfm/platform-images/identity-hub-migrations
+        tag: latest
+      # imagePullPolicy overrides global.imagePullPolicy for this image (empty = use global)
+      imagePullPolicy: ""
+      # Additional environment variables of the migration containers, rendered verbatim, e.g. Flyway's FLYWAY_* settings
+      env: []
+      resources: {}
     # Limits of the identity hub's HTTP client for asynchronous requests, rendered as edc.http.client.max.requests /
     # edc.http.client.max.requests.per.host. Unset values are not rendered, so the defaults apply (64 in total, 5 per
     # host); further requests are queued.
@@ -866,11 +896,22 @@ edc:
       # there is a published issuerservice image in eclipse-cfm/platform-images, but it does NOT contain all the specific
       # code we need for our credentials here. Therefore, we build our own image in JAD
       repo: eclipse-cfm/platform-images/issuerservice
-      tag: v1.0.0-snapshot-aio
+      tag: a8a45c1
     replicas: 1
     # imagePullPolicy overrides global.imagePullPolicy for this component (empty = use global)
     imagePullPolicy: ""
     resources: {}
+    # SQL migrations of the issuer service's database, see edc.controlplane.migrations.
+    migrations:
+      enabled: true
+      image:
+        repo: eclipse-cfm/platform-images/issuerservice-migrations
+        tag: latest
+      # imagePullPolicy overrides global.imagePullPolicy for this image (empty = use global)
+      imagePullPolicy: ""
+      # Additional environment variables of the migration containers, rendered verbatim, e.g. Flyway's FLYWAY_* settings
+      env: []
+      resources: {}
     # Limits of the issuer service's HTTP client for asynchronous requests, rendered as edc.http.client.max.requests /
     # edc.http.client.max.requests.per.host. Unset values are not rendered, so the defaults apply (64 in total, 5 per
     # host); further requests are queued.
