@@ -342,6 +342,71 @@ platform: edcv
 {{- end -}}
 
 {{/* -------------------------------------------------------------------------
+     SQL migrations of the EDC components (Flyway; the images are built in
+     eclipse-cfm/platform-images, folder `migrations`).
+
+     cpd.migrationsDatabases: database and credentials per component. They MUST equal
+     the component's `edc.datasource.default.*` settings in its ConfigMap.
+     ------------------------------------------------------------------------- */}}
+{{- define "cpd.migrationsDatabases" -}}
+controlplane: { db: controlplane, user: cp, password: cp }
+identityhub: { db: identityhub, user: ih, password: ih }
+issuerservice: { db: issuerservice, user: issuer, password: issuer }
+{{- end -}}
+
+{{/* Image, environment and security settings of a container that runs a component's
+     migration image; shared by the migration Job and the runtime's initContainer.
+     "name" is the component's key under .Values.edc.
+     Usage: {{ include "cpd.migrationsContainer" (dict "name" "controlplane" "ctx" $) | nindent 10 }} */}}
+{{- define "cpd.migrationsContainer" -}}
+{{- $m := (get .ctx.Values.edc .name).migrations -}}
+{{- $db := get (include "cpd.migrationsDatabases" .ctx | fromYaml) .name -}}
+image: {{ include "cpd.image" (dict "img" $m.image "ctx" .ctx) }}
+imagePullPolicy: {{ include "cpd.pullPolicy" (dict "policy" $m.imagePullPolicy "ctx" .ctx) }}
+env:
+  - name: FLYWAY_URL
+    value: {{ printf "jdbc:postgresql://%s:%v/%s" (include "cpd.pgHost" .ctx) .ctx.Values.postgresql.connection.port $db.db | quote }}
+  - name: FLYWAY_USER
+    value: {{ $db.user | quote }}
+  - name: FLYWAY_PASSWORD
+    value: {{ $db.password | quote }}
+  {{- with $m.env }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  capabilities:
+    drop: [ "ALL" ]
+{{- with $m.resources }}
+resources:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end -}}
+
+{{/* -------------------------------------------------------------------------
+     initContainer that blocks until the component's database is at the version of the
+     migration image, i.e. until the migration Job (templates/hooks/migrations-jobs.yaml)
+     is done: the EDC runtimes do not create their tables themselves and must not start
+     before them. It changes nothing in the database (`flyway validate`). After a
+     `helm upgrade` the Job has already run as a pre-upgrade hook, so this returns at once.
+     Usage: {{ include "cpd.waitForMigrations" (dict "name" "controlplane" "ctx" $) | nindent 8 }}
+     ------------------------------------------------------------------------- */}}
+{{- define "cpd.waitForMigrations" -}}
+- name: wait-for-migrations
+  {{- include "cpd.migrationsContainer" . | nindent 2 }}
+  command: [ "sh", "-c" ]
+  args:
+    - |
+      until /flyway/migrate.sh validate; do
+        echo "Database of '{{ .name }}' is not migrated yet (is the {{ .name }}-migrations Job done?), retrying in 2 seconds..."
+        sleep 2
+      done
+      echo "Database of '{{ .name }}' is migrated"
+{{- end -}}
+
+{{/* -------------------------------------------------------------------------
      envFrom for a standard app: its own config ConfigMap + telemetry-config.
      Usage: {{ include "cpd.appEnvFrom" (dict "config" "controlplane-config" "ctx" $) | nindent 12 }}
      ------------------------------------------------------------------------- */}}

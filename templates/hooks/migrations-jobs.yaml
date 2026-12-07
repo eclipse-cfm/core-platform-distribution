@@ -1,0 +1,68 @@
+#
+# Copyright (c) 2026 Metaform Systems, Inc.
+#
+# This program and the accompanying materials are made available under the
+# terms of the Apache License, Version 2.0 which is available at
+# https://www.apache.org/licenses/LICENSE-2.0
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# Contributors:
+#      Metaform Systems, Inc. - initial API and implementation
+#
+
+{{- /*
+One Job per EDC component that applies the component's SQL migrations (Flyway) to its
+database. The runtimes do not create their tables themselves; each of them waits for its
+Job in the `wait-for-migrations` initContainer (cpd.waitForMigrations).
+
+The Job is a Helm hook wherever the database exists before the release is applied:
+  - `helm upgrade`: a pre-upgrade hook. Helm runs it to completion BEFORE it touches the
+    runtimes; if it fails, the upgrade stops and the old runtimes keep running.
+  - external Postgres (postgresql.enabled=false): a pre-install and pre-upgrade hook.
+  - first install with the in-chart Postgres: a plain Job (NOT a hook), because a
+    pre-install hook would run before this chart's Postgres exists, and under
+    `helm install --wait` a post-install hook would only run once the runtimes are Ready,
+    which they never are without their tables. Like postgres-init it runs next to the
+    workloads and retries until postgres-init has created its database and role.
+The revision suffix gives every run its own Job (Job specs are immutable).
+*/ -}}
+{{- $hook := "" }}
+{{- if not .Values.postgresql.enabled }}
+{{- $hook = "pre-install,pre-upgrade" }}
+{{- else if .Release.IsUpgrade }}
+{{- $hook = "pre-upgrade" }}
+{{- end }}
+{{- range $name := list "controlplane" "identityhub" "issuerservice" }}
+{{- $c := get $.Values.edc $name }}
+{{- if and $c.enabled $c.migrations.enabled }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "cpd.workloadName" (dict "name" (printf "%s-migrations" $name) "ctx" $) }}-r{{ $.Release.Revision }}
+  namespace: {{ include "cpd.namespace" $ }}
+  labels:
+    {{- include "cpd.labels" $ | nindent 4 }}
+  {{- if $hook }}
+  annotations:
+    "helm.sh/hook": {{ $hook }}
+    "helm.sh/hook-weight": "0"
+    "helm.sh/hook-delete-policy": {{ $.Values.seedJobs.hookDeletePolicy | quote }}
+  {{- end }}
+spec:
+  # As a hook the database is expected to be there, so a failure is reported quickly. As a
+  # plain Job it has to outlast the start of Postgres and the postgres-init Job.
+  backoffLimit: {{ ternary 2 10 (ne $hook "") }}
+  ttlSecondsAfterFinished: {{ $.Values.seedJobs.ttlSecondsAfterFinished }}
+  template:
+    metadata:
+      labels:
+        type: edcv-job
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrations
+          {{- include "cpd.migrationsContainer" (dict "name" $name "ctx" $) | nindent 10 }}
+{{- end }}
+{{- end }}
