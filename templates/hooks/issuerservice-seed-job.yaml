@@ -121,7 +121,7 @@ spec:
                     {
                       "type": "IssuerService",
                       "serviceEndpoint": "{{ include "cpd.issuanceBaseUrl" $ }}/v1/participants/issuer",
-                      "id": "issuer-service-1"
+                      "id": "{{ include "cpd.issuerDid" . }}#issuer-service-1"
                     }
                   ],
                   "active": true,
