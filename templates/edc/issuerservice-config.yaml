@@ -72,7 +72,6 @@ data:
   {{- with include "cpd.httpClient" .Values.edc.issuerservice.httpClient | trim }}
   {{- . | nindent 2 }}
   {{- end }}
-  edc.sql.schema.autocreate: "true"
   edc.iam.accesstoken.jti.validation: "true"
 
   edc.encryption.aes.key.alias: "aes-key-alias"
