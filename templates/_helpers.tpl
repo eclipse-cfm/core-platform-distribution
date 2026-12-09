@@ -342,8 +342,8 @@ platform: edcv
 {{- end -}}
 
 {{/* -------------------------------------------------------------------------
-     SQL migrations of the EDC components (Flyway; the images are built in
-     eclipse-cfm/platform-images, folder `migrations`).
+     SQL migrations of the EDC components (Flyway; the images are built by EDC:
+     ghcr.io/eclipse-edc/<component>-migrations).
 
      cpd.migrationsDatabases: database and credentials per component. They MUST equal
      the component's `edc.datasource.default.*` settings in its ConfigMap.
@@ -404,6 +404,42 @@ resources:
         sleep 2
       done
       echo "Database of '{{ .name }}' is migrated"
+{{- end -}}
+
+{{/* -------------------------------------------------------------------------
+     Settings of the runtime container of an EDC component (controlplane, identityhub,
+     issuerservice). The EDC images (ghcr.io/eclipse-edc/<component>) run as 10001:0 and
+     need a writable /tmp only, see cpd.edcRuntimeTmpMount and cpd.edcRuntimeTmpVolume.
+     They bundle the OpenTelemetry Java agent, switched off by default: it is switched on
+     when the telemetry-config ConfigMap supplies the collector endpoints, otherwise it
+     would log an error for every failed export.
+     Usage: {{ include "cpd.edcRuntimeEnv" (dict "service" "edc.controlplane" "ctx" $) | nindent 12 }}
+     ------------------------------------------------------------------------- */}}
+{{- define "cpd.edcRuntimeEnv" -}}
+- name: OTEL_SERVICE_NAME
+  value: {{ .service }}
+- name: OTEL_JAVAAGENT_ENABLED
+  value: {{ .ctx.Values.telemetry.configMapEnabled | quote }}
+{{- end -}}
+
+{{- define "cpd.edcRuntimeSecurityContext" -}}
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  capabilities:
+    drop: [ "ALL" ]
+{{- end -}}
+
+{{/* The web server and the JVM write temporary files to /tmp. */}}
+{{- define "cpd.edcRuntimeTmpMount" -}}
+- name: tmp
+  mountPath: /tmp
+{{- end -}}
+
+{{- define "cpd.edcRuntimeTmpVolume" -}}
+- name: tmp
+  emptyDir: { }
 {{- end -}}
 
 {{/* -------------------------------------------------------------------------

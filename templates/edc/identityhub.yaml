@@ -39,9 +39,10 @@ spec:
           envFrom:
             {{- include "cpd.appEnvFrom" (dict "config" "ih-config" "ctx" $) | nindent 12 }}
           env:
-            - name: OTEL_SERVICE_NAME
-              value: edc.identityhub
+            {{- include "cpd.edcRuntimeEnv" (dict "service" "edc.identityhub" "ctx" $) | nindent 12 }}
+          {{- include "cpd.edcRuntimeSecurityContext" . | nindent 10 }}
           volumeMounts:
+            {{- include "cpd.edcRuntimeTmpMount" . | nindent 12 }}
             # RFC 8693 subject token used to exchange for a participant-scoped token at jwtlet.
             {{- include "cpd.jwtletSubjectTokenMount" . | nindent 12 }}
             {{- if and .Values.nats.enabled .Values.nats.auth.enabled }}
@@ -80,6 +81,7 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
       volumes:
+        {{- include "cpd.edcRuntimeTmpVolume" . | nindent 8 }}
         {{- include "cpd.jwtletSubjectTokenVolume" . | nindent 8 }}
         {{- if and .Values.nats.enabled .Values.nats.auth.enabled }}
         {{- include "cpd.natsNkeyVolume" . | nindent 8 }}

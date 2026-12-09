@@ -624,26 +624,28 @@ edc:
     # also skipped chart-wide when global.authEnabled or security.clearglass.enabled
     # is false — global off wins over any per-service setting.
     authEnabled: true
+    # The EDC image (built in eclipse-edc/Connector, see its launcher/README.md). Snapshot builds are tagged `latest` and
+    # with the full commit SHA, releases with their version (e.g. 1.0.0).
     image:
-      repo: eclipse-cfm/platform-images/controlplane
-      tag: a8a45c1
+      repo: eclipse-edc/controlplane
+      tag: latest
     replicas: 1
     # imagePullPolicy overrides global.imagePullPolicy for this component (empty = use global)
     imagePullPolicy: ""
     resources: {}
     # SQL migrations of the controlplane's database: the runtime does not create its tables itself. A Job runs the
-    # migration image (Flyway plus the scripts of one EDC version, built in eclipse-cfm/platform-images), and the
+    # migration image (Flyway plus the scripts of one EDC version, built in eclipse-edc/Connector), and the
     # runtime waits for it in an init container. On `helm upgrade` the Job is a pre-upgrade hook, so it is done before
     # the runtime is replaced; see templates/hooks/migrations-jobs.yaml.
     #
-    # The image's tag must belong to the same EDC version as the runtime image above. The database must be empty or
+    # The image's tag must be the same as the tag of the runtime image above. The database must be empty or
     # already migrated by this image: one whose tables an older runtime created needs FLYWAY_BASELINE_ON_MIGRATE=true
     # and FLYWAY_BASELINE_VERSION=0 in `env`, or has to be recreated. Disable it only when the schema is migrated
     # outside of this chart.
     migrations:
       enabled: true
       image:
-        repo: eclipse-cfm/platform-images/controlplane-migrations
+        repo: eclipse-edc/controlplane-migrations
         tag: latest
       # imagePullPolicy overrides global.imagePullPolicy for this image (empty = use global)
       imagePullPolicy: ""
@@ -802,9 +804,10 @@ edc:
       # "" => "identity.<global.external.host or global.host>". Must resolve to the
       # Gateway from inside the cluster as well as outside.
       host: ""
+    # The EDC image (built in eclipse-edc/IdentityHub), see edc.controlplane.image.
     image:
-      repo: eclipse-cfm/platform-images/identity-hub
-      tag: a8a45c1
+      repo: eclipse-edc/identityhub
+      tag: latest
     replicas: 1
     # imagePullPolicy overrides global.imagePullPolicy for this component (empty = use global)
     imagePullPolicy: ""
@@ -813,7 +816,7 @@ edc:
     migrations:
       enabled: true
       image:
-        repo: eclipse-cfm/platform-images/identity-hub-migrations
+        repo: eclipse-edc/identityhub-migrations
         tag: latest
       # imagePullPolicy overrides global.imagePullPolicy for this image (empty = use global)
       imagePullPolicy: ""
@@ -892,11 +895,11 @@ edc:
     enabled: true
     # Clearglass forward-auth (jwt-auth) on the HTTPRoute; see edc.controlplane.authEnabled.
     authEnabled: true
+    # The EDC image (built in eclipse-edc/IdentityHub), see edc.controlplane.image. It does NOT contain the specific code
+    # that JAD needs for its credentials, which is why JAD builds its own image.
     image:
-      # there is a published issuerservice image in eclipse-cfm/platform-images, but it does NOT contain all the specific
-      # code we need for our credentials here. Therefore, we build our own image in JAD
-      repo: eclipse-cfm/platform-images/issuerservice
-      tag: a8a45c1
+      repo: eclipse-edc/issuerservice
+      tag: latest
     replicas: 1
     # imagePullPolicy overrides global.imagePullPolicy for this component (empty = use global)
     imagePullPolicy: ""
@@ -905,7 +908,7 @@ edc:
     migrations:
       enabled: true
       image:
-        repo: eclipse-cfm/platform-images/issuerservice-migrations
+        repo: eclipse-edc/issuerservice-migrations
         tag: latest
       # imagePullPolicy overrides global.imagePullPolicy for this image (empty = use global)
       imagePullPolicy: ""
