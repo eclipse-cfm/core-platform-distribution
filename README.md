@@ -94,15 +94,16 @@ Each `edc.*` / `cfm.*` / `security.*` component exposes `enabled`, `image.{repo,
 
 The EDC runtimes do not create their database tables themselves. For the control plane, the
 identity hub and the issuer service the chart therefore runs one Job each with the component's
-migration image from [platform-images](https://github.com/eclipse-cfm/platform-images/tree/main/migrations)
-(Flyway plus the SQL scripts of one EDC version). The Job applies the scripts that are missing and
-does nothing when the schema is up to date.
+migration image that EDC publishes next to the runtime image (Flyway plus the SQL scripts of one EDC
+version, see the [Connector](https://github.com/eclipse-edc/Connector/blob/main/launcher/README.md)
+and the [IdentityHub](https://github.com/eclipse-edc/IdentityHub/blob/main/launcher/README.md)).
+The Job applies the scripts that are missing and does nothing when the schema is up to date.
 
-| Component      | Job                           | Database        | Image (`edc.<component>.migrations.image`)             |
-|----------------|-------------------------------|-----------------|--------------------------------------------------------|
-| control plane  | `controlplane-migrations-r<revision>`  | `controlplane`  | `eclipse-cfm/platform-images/controlplane-migrations`  |
-| identity hub   | `identityhub-migrations-r<revision>`   | `identityhub`   | `eclipse-cfm/platform-images/identity-hub-migrations`  |
-| issuer service | `issuerservice-migrations-r<revision>` | `issuerservice` | `eclipse-cfm/platform-images/issuerservice-migrations` |
+| Component      | Job                                    | Database        | Image (`edc.<component>.migrations.image`) |
+|----------------|----------------------------------------|-----------------|--------------------------------------------|
+| control plane  | `controlplane-migrations-r<revision>`  | `controlplane`  | `ghcr.io/eclipse-edc/controlplane-migrations`  |
+| identity hub   | `identityhub-migrations-r<revision>`   | `identityhub`   | `ghcr.io/eclipse-edc/identityhub-migrations`   |
+| issuer service | `issuerservice-migrations-r<revision>` | `issuerservice` | `ghcr.io/eclipse-edc/issuerservice-migrations` |
 
 When the Job runs depends on whether the database exists before the release is applied:
 
@@ -118,8 +119,8 @@ In every case the runtime waits in its `wait-for-migrations` init container unti
 is at the version of the migration image, so it never starts on a schema that is missing or
 behind. The init container only checks (`flyway validate`); it changes nothing.
 
-- **Keep the tags in step.** A migration image belongs to one EDC version; use the tag that
-  matches the runtime image of the same component.
+- **Keep the tags in step.** A migration image belongs to one EDC version; use the same tag as
+  the runtime image of the same component.
 - **Existing databases.** Flyway refuses a database that already has tables but no migration
   history, which is what a runtime with the former `edc.sql.schema.autocreate` left behind.
   Recreate such a database, or let Flyway adopt it once by adding `FLYWAY_BASELINE_ON_MIGRATE=true`
