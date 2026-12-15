@@ -38,8 +38,14 @@ spec:
           imagePullPolicy: {{ include "cpd.pullPolicy" (dict "policy" $c.imagePullPolicy "ctx" $) }}
           envFrom:
             {{- include "cpd.appEnvFrom" (dict "config" "ih-config" "ctx" $) | nindent 12 }}
+            {{- with $c.extraEnvFrom }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           env:
             {{- include "cpd.edcRuntimeEnv" (dict "service" "edc.identityhub" "ctx" $) | nindent 12 }}
+            {{- with $c.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- include "cpd.edcRuntimeSecurityContext" . | nindent 10 }}
           volumeMounts:
             {{- include "cpd.edcRuntimeTmpMount" . | nindent 12 }}

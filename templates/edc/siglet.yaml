@@ -117,6 +117,13 @@ spec:
               value: "siglet-issuer"
             - name: SIGLET__TOKEN__REFRESH_ENDPOINT
               value: {{ printf "http://%s:8082/token" (include "cpd.fqdn" (dict "svc" "siglet" "ctx" $)) | quote }}
+            {{- with $c.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with $c.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           volumeMounts:
             - name: siglet-config
               mountPath: /config
