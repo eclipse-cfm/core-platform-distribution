@@ -633,6 +633,14 @@ edc:
     # imagePullPolicy overrides global.imagePullPolicy for this component (empty = use global)
     imagePullPolicy: ""
     resources: {}
+    # Additional environment variables of the runtime container, rendered verbatim after the chart's own and
+    # overriding them (env wins over the controlplane-config ConfigMap). EDC settings can be given under their config
+    # key, e.g. [ { name: edc.http.client.max.requests, value: "128" } ]. JAVA_TOOL_OPTIONS replaces the JDWP agent
+    # of global.debug.enabled.
+    extraEnv: []
+    # Additional envFrom sources of the runtime container (configMapRef / secretRef), rendered verbatim after the
+    # chart's own. Their variables are overridden by any env entry, extraEnv included.
+    extraEnvFrom: []
     # SQL migrations of the controlplane's database: the runtime does not create its tables itself. A Job runs the
     # migration image (Flyway plus the scripts of one EDC version, built in eclipse-edc/Connector), and the
     # runtime waits for it in an init container. On `helm upgrade` the Job is a pre-upgrade hook, so it is done before
@@ -812,6 +820,9 @@ edc:
     # imagePullPolicy overrides global.imagePullPolicy for this component (empty = use global)
     imagePullPolicy: ""
     resources: {}
+    # Additional env / envFrom of the runtime container, see edc.controlplane.extraEnv.
+    extraEnv: []
+    extraEnvFrom: []
     # SQL migrations of the identity hub's database, see edc.controlplane.migrations.
     migrations:
       enabled: true
@@ -904,6 +915,9 @@ edc:
     # imagePullPolicy overrides global.imagePullPolicy for this component (empty = use global)
     imagePullPolicy: ""
     resources: {}
+    # Additional env / envFrom of the runtime container, see edc.controlplane.extraEnv.
+    extraEnv: []
+    extraEnvFrom: []
     # SQL migrations of the issuer service's database, see edc.controlplane.migrations.
     migrations:
       enabled: true
@@ -1055,6 +1069,11 @@ edc:
     # imagePullPolicy overrides global.imagePullPolicy for this component (empty = use global)
     imagePullPolicy: ""
     resources: {}
+    # Additional environment variables of the siglet container, rendered verbatim after the chart's own and
+    # overriding them, e.g. [ { name: RUST_LOG, value: "info" } ] or SIGLET__* settings.
+    extraEnv: []
+    # Additional envFrom sources of the siglet container (configMapRef / secretRef), rendered verbatim.
+    extraEnvFrom: []
     # Postgres connection pools of the siglet, rendered into [storage_backend] of siglet.toml. Unset values are not
     # rendered, so the siglet's defaults apply: maxConnections 10, minConnections 0, acquireTimeoutSeconds 30,
     # idleTimeoutSeconds 600, maxLifetimeSeconds 1800 (0 disables the idle timeout / max lifetime).

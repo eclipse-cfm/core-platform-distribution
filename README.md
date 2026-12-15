@@ -86,6 +86,21 @@ useful knobs:
 Each `edc.*` / `cfm.*` / `security.*` component exposes `enabled`, `image.{repo,tag}`,
 `replicas`, `imagePullPolicy` (empty = inherit `global`), and `resources`.
 
+The EDC runtimes (`edc.controlplane`, `edc.identityhub`, `edc.issuerservice`) and `edc.siglet` also take
+`extraEnv` and `extraEnvFrom`, rendered verbatim after the chart's own `env` / `envFrom`, to pass settings
+the chart has no dedicated value for. An `env` entry wins over the component's ConfigMap, so an EDC setting
+can be overridden under its config key:
+
+```yaml
+edc:
+  controlplane:
+    extraEnv:
+      - name: edc.http.client.max.requests
+        value: "128"
+      - name: JAVA_TOOL_OPTIONS   # replaces the JDWP agent of global.debug.enabled
+        value: "-XX:MaxRAMPercentage=75"
+```
+
 > **Defaults are dev-oriented.** Vault runs in dev mode with a `root` token, Postgres
 > persistence is disabled, credentials are placeholders, and debug agents are on. Review and
 > harden every one of these before any non-local use.

@@ -62,8 +62,14 @@ spec:
               protocol: TCP
           envFrom:
             {{- include "cpd.appEnvFrom" (dict "config" "issuerservice-config" "ctx" $) | nindent 12 }}
+            {{- with $c.extraEnvFrom }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           env:
             {{- include "cpd.edcRuntimeEnv" (dict "service" "edc.issuerservice" "ctx" $) | nindent 12 }}
+            {{- with $c.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- include "cpd.edcRuntimeSecurityContext" . | nindent 10 }}
           volumeMounts:
             {{- include "cpd.edcRuntimeTmpMount" . | nindent 12 }}
