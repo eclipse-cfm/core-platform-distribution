@@ -1064,7 +1064,7 @@ edc:
       allowHttp: false
     image:
       repo: ghcr.io/eclipse-dataplane-core/siglet
-      tag: 0.1.7
+      tag: 0.1.8
     replicas: 1
     # imagePullPolicy overrides global.imagePullPolicy for this component (empty = use global)
     imagePullPolicy: ""
